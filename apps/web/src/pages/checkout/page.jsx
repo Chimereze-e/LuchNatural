@@ -5,6 +5,10 @@ import { useNavigate } from 'react-router-dom';
 import CustomNavbar from '../../components/base/Navbar';
 import Footer from '../../components/base/Footer';
 
+// Your backend URL. Set VITE_API_URL in a .env file for production.
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+
+
 function Checkout() {
   const [cartItems, setCartItems] = useState([]);
   const [formData, setFormData] = useState({
