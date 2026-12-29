@@ -1,74 +1,66 @@
-
 import { Navbar, Nav, Container, Badge } from 'react-bootstrap';
 import { Link, useLocation } from 'react-router-dom';
 import { useState, useEffect } from 'react';
+import { getCart } from '../../lib/cart';
+
+const links = [
+  { to: '/', label: 'Home' },
+  { to: '/products', label: 'Products' },
+  { to: '/about', label: 'About' },
+  { to: '/contact', label: 'Contact' },
+];
+
+const countItems = () => getCart().reduce((total, item) => total + item.quantity, 0);
 
 function CustomNavbar() {
-  const location = useLocation();
-  const [cartCount, setCartCount] = useState(0);
+  const { pathname } = useLocation();
+  const [cartCount, setCartCount] = useState(countItems);
 
   useEffect(() => {
-    // Get cart items from localStorage
-    const cart = JSON.parse(localStorage.getItem('cart') || '[]');
-    setCartCount(cart.reduce((total, item) => total + item.quantity, 0));
-  }, [location]);
+    const refresh = () => setCartCount(countItems());
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, []);
+
+  const cartLabel = `${cartCount} ${cartCount === 1 ? 'item' : 'items'} in cart`;
 
   return (
-    <Navbar bg="white" expand="lg" className="shadow-sm sticky-top">
+    <Navbar expand="lg" className="site-navbar sticky-top" aria-label="Main">
       <Container>
-        <Navbar.Brand as={Link} to="/" className="brand-font fs-2 text-natural">
+        <Navbar.Brand as={Link} to="/" className="brand">
+          <img src={`${import.meta.env.BASE_URL}images/logo.png`} alt="" width="60" height="60" />
           LuchNatural
         </Navbar.Brand>
-        
-        <Navbar.Toggle aria-controls="basic-navbar-nav" />
-        <Navbar.Collapse id="basic-navbar-nav">
+
+        <Navbar.Toggle aria-controls="main-menu" label="Menu" />
+        <Navbar.Collapse id="main-menu">
           <Nav className="mx-auto">
-            <Nav.Link 
-              as={Link} 
-              to="/" 
-              className={location.pathname === '/' ? 'active fw-bold' : ''}
-            >
-              Home
-            </Nav.Link>
-            <Nav.Link 
-              as={Link} 
-              to="/products" 
-              className={location.pathname === '/products' ? 'active fw-bold' : ''}
-            >
-              Products
-            </Nav.Link>
-            <Nav.Link 
-              as={Link} 
-              to="/about" 
-              className={location.pathname === '/about' ? 'active fw-bold' : ''}
-            >
-              About
-            </Nav.Link>
-            <Nav.Link 
-              as={Link} 
-              to="/contact" 
-              className={location.pathname === '/contact' ? 'active fw-bold' : ''}
-            >
-              Contact
-            </Nav.Link>
-          </Nav>
-          
-          <Nav className="ms-auto">
-            <Nav.Link as={Link} to="/cart" className="position-relative">
-              <i className="ri-shopping-cart-line fs-5"></i>
-              {cartCount > 0 && (
-                <Badge 
-                  bg="danger" 
-                  className="position-absolute top-0 start-100 translate-middle"
-                  style={{ fontSize: '0.7rem' }}
+            {links.map(({ to, label }) => {
+              const current = pathname.toLowerCase() === to;
+              return (
+                <Nav.Link
+                  key={to}
+                  as={Link}
+                  to={to}
+                  active={current}
+                  aria-current={current ? 'page' : undefined}
                 >
-                  {cartCount}
-                </Badge>
-              )}
+                  {label}
+                </Nav.Link>
+              );
+            })}
+          </Nav>
+
+          <Nav>
+            <Nav.Link as={Link} to="/cart" active={false}>
+              <i className="ri-shopping-cart-line" aria-hidden="true"></i> Cart
+              {cartCount > 0 && <Badge bg="success" pill className="ms-2">{cartCount}</Badge>}
+              <span className="visually-hidden"> {cartCount === 1 ? 'item' : 'items'}</span>
             </Nav.Link>
           </Nav>
         </Navbar.Collapse>
       </Container>
+      <span className="visually-hidden" role="status">{cartLabel}</span>
     </Navbar>
   );
 }
