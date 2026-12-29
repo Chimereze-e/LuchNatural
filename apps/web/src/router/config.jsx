@@ -5,6 +5,10 @@ import Cart from "../pages/cart/page.jsx";
 import Checkout from "../pages/checkout/page.jsx";
 import About from "../pages/About.jsx";
 import Contact from "../pages/Contact.jsx";
+import Privacy from "../pages/legal/Privacy.jsx";
+import Terms from "../pages/legal/Terms.jsx";
+import Cookies from "../pages/legal/Cookies.jsx";
+import Refunds from "../pages/legal/Refunds.jsx";
 
 const routes = [
   {
@@ -30,6 +34,22 @@ const routes = [
   {
     path: "/checkout",
     element: <Checkout />,
+  },
+  {
+    path: "/privacy",
+    element: <Privacy />,
+  },
+  {
+    path: "/terms",
+    element: <Terms />,
+  },
+  {
+    path: "/cookies",
+    element: <Cookies />,
+  },
+  {
+    path: "/refunds",
+    element: <Refunds />,
   },
   {
     path: "*",
