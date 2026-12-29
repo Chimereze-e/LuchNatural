@@ -1,389 +1,164 @@
-
 import { Container, Row, Col, Card, Button, Form, Alert } from 'react-bootstrap';
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import CustomNavbar from '../../components/base/Navbar';
-import Footer from '../../components/base/Footer';
+import { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import PageLayout from '../../components/base/PageLayout';
+import { getCart, getCartTotal } from '../../lib/cart';
+import { formatPrice } from '../../lib/money';
 
-// Your backend URL. Set VITE_API_URL in a .env file for production.
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+// Only what is needed to deliver an order. Card details must never be collected
+// here: Paystack's own form will do that.
+const fields = [
+  { name: 'email', label: 'Email address', type: 'email', autoComplete: 'email', md: 12 },
+  { name: 'firstName', label: 'First name', autoComplete: 'given-name', md: 6 },
+  { name: 'lastName', label: 'Last name', autoComplete: 'family-name', md: 6 },
+  { name: 'address', label: 'Delivery address', autoComplete: 'street-address', md: 12 },
+  { name: 'city', label: 'City', autoComplete: 'address-level2', md: 6 },
+  { name: 'state', label: 'State', autoComplete: 'address-level1', md: 6 },
+  { name: 'phone', label: 'Phone number', type: 'tel', autoComplete: 'tel', md: 12, optional: true },
+];
 
+const emptyForm = Object.fromEntries(fields.map(({ name }) => [name, '']));
 
 function Checkout() {
-  const [cartItems, setCartItems] = useState([]);
-  const [formData, setFormData] = useState({
-    email: '',
-    firstName: '',
-    lastName: '',
-    address: '',
-    city: '',
-    state: '',
-    zipCode: '',
-    phone: '',
-    paymentMethod: 'card',
-    cardNumber: '',
-    expiryDate: '',
-    cvv: '',
-    nameOnCard: ''
-  });
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [showSuccess, setShowSuccess] = useState(false);
+  const [cartItems] = useState(getCart);
+  const [formData, setFormData] = useState(emptyForm);
+  const [agreed, setAgreed] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const resultHeading = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const cart = JSON.parse(localStorage.getItem('cart') || '[]');
-    if (cart.length === 0) {
-      navigate('/cart');
-      return;
-    }
-    setCartItems(cart);
-  }, [navigate]);
+    if (cartItems.length === 0) navigate('/cart', { replace: true });
+  }, [cartItems, navigate]);
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
+  useEffect(() => {
+    if (submitted) resultHeading.current?.focus();
+  }, [submitted]);
+
+  const handleInputChange = ({ target: { name, value } }) => {
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const getSubtotal = () => {
-    return cartItems.reduce((total, item) => total + (item.price * item.quantity), 0);
-  };
-
-  const getTax = () => {
-    return getSubtotal() * 0.08;
-  };
-
-  const getTotal = () => {
-    return getSubtotal() + getTax();
-  };
-
-  const handleSubmit = async (e) => {
+  // Payment is not connected yet, so this must not claim that an order was placed.
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setIsProcessing(true);
-
-    // Simulate payment processing
-    setTimeout(() => {
-      localStorage.removeItem('cart');
-      window.dispatchEvent(new Event('storage'));
-      setIsProcessing(false);
-      setShowSuccess(true);
-      
-      // Redirect to success page after showing success message
-      setTimeout(() => {
-        navigate('/');
-      }, 3000);
-    }, 2000);
+    setFormData(emptyForm);
+    setSubmitted(true);
   };
 
-  if (showSuccess) {
+  if (submitted) {
     return (
-      <div className="min-vh-100 d-flex flex-column">
-        <CustomNavbar />
-        
-        <main className="flex-grow-1 d-flex align-items-center">
-          <Container>
-            <Row className="justify-content-center text-center">
-              <Col md={6}>
-                <div className="bg-success text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-4" 
-                     style={{width: '100px', height: '100px'}}>
-                  <i className="ri-check-line fs-1"></i>
-                </div>
-                <h2 className="mb-3">Order Placed Successfully!</h2>
-                <p className="text-muted mb-4">
-                  Thank you for your purchase. You'll receive an order confirmation email shortly.
-                </p>
-                <p className="small text-muted">
-                  Redirecting to homepage...
-                </p>
-              </Col>
-            </Row>
-          </Container>
-        </main>
-        
-        <Footer />
-      </div>
+      <PageLayout>
+        <Container className="page-text">
+          <h1 className="page-title" tabIndex={-1} ref={resultHeading}>Test checkout complete</h1>
+          <p>
+            Online ordering isn't open yet. No order was placed, no payment was taken, and the
+            details you entered were not sent or saved.
+          </p>
+          <Button as={Link} to="/products" variant="success">Back to Products</Button>
+        </Container>
+      </PageLayout>
     );
   }
 
   return (
-    <div className="min-vh-100 d-flex flex-column">
-      <CustomNavbar />
-      
-      {/* Page Header */}
-      <section className="bg-natural-light py-4">
-        <Container>
-          <Row>
-            <Col>
-              <h1 className="h2 mb-0">Checkout</h1>
+    <PageLayout>
+      <Container className="page">
+        <h1 className="page-title">Checkout</h1>
+        <Alert variant="warning">
+          Online ordering isn't open yet. This is a test checkout: no payment will be taken.
+        </Alert>
+
+        <Form onSubmit={handleSubmit}>
+          <Row className="gy-4">
+            <Col lg={8}>
+              <Card>
+                <Card.Body>
+                  <h2 className="h5 mb-3">Contact and delivery</h2>
+                  <p>All fields are required unless marked optional.</p>
+                  <Row>
+                    {fields.map(({ name, label, type = 'text', autoComplete, md, optional }) => (
+                      <Col key={name} md={md} className="mb-3">
+                        <Form.Group controlId={`checkout-${name}`}>
+                          <Form.Label>{label}{optional && ' (optional)'}</Form.Label>
+                          <Form.Control
+                            type={type}
+                            name={name}
+                            autoComplete={autoComplete}
+                            value={formData[name]}
+                            onChange={handleInputChange}
+                            required={!optional}
+                            aria-describedby={optional ? `checkout-${name}-help` : undefined}
+                          />
+                          {optional && (
+                            <Form.Text id={`checkout-${name}-help`}>
+                              Only used to reach you about your delivery.
+                            </Form.Text>
+                          )}
+                        </Form.Group>
+                      </Col>
+                    ))}
+                  </Row>
+                  <p className="mb-0">
+                    We use these details to process and deliver your order. See our{' '}
+                    <Link to="/privacy">Privacy Policy</Link>.
+                  </p>
+                </Card.Body>
+              </Card>
+            </Col>
+
+            <Col lg={4}>
+              <Card>
+                <Card.Body>
+                  <h2 className="h5 mb-3">Order summary</h2>
+                  {cartItems.map(item => (
+                    <div key={item.id} className="d-flex align-items-center mb-3">
+                      <img
+                        src={item.image}
+                        alt=""
+                        className="me-3 rounded"
+                        style={{ width: '50px', height: '50px', objectFit: 'cover' }}
+                      />
+                      <div className="flex-grow-1">
+                        {item.name}<br />
+                        <small>Quantity: {item.quantity}</small>
+                      </div>
+                      <span>{formatPrice(item.price * item.quantity)}</span>
+                    </div>
+                  ))}
+                  <hr />
+                  <div className="d-flex justify-content-between mb-2">
+                    <span>Delivery</span>
+                    <span>To be confirmed</span>
+                  </div>
+                  <div className="d-flex justify-content-between mb-3 fw-bold fs-5">
+                    <span>Items total</span>
+                    <span>{formatPrice(getCartTotal(cartItems))}</span>
+                  </div>
+
+                  <Form.Check id="checkout-agree" className="mb-3">
+                    <Form.Check.Input
+                      type="checkbox"
+                      checked={agreed}
+                      onChange={(e) => setAgreed(e.target.checked)}
+                      required
+                    />
+                    <Form.Check.Label>
+                      I agree to the <Link to="/terms">Terms and Conditions</Link> and{' '}
+                      <Link to="/refunds">Refund Policy</Link>
+                    </Form.Check.Label>
+                  </Form.Check>
+
+                  <Button type="submit" variant="success" size="lg" className="w-100">
+                    Place Test Order
+                  </Button>
+                </Card.Body>
+              </Card>
             </Col>
           </Row>
-        </Container>
-      </section>
-
-      <main className="py-5 flex-grow-1">
-        <Container>
-          <Form onSubmit={handleSubmit} id="checkout-form">
-            <Row>
-              <Col lg={8}>
-                {/* Contact Information */}
-                <Card className="mb-4">
-                  <Card.Header>
-                    <h5 className="mb-0">Contact Information</h5>
-                  </Card.Header>
-                  <Card.Body>
-                    <Row>
-                      <Col md={12} className="mb-3">
-                        <Form.Label>Email Address *</Form.Label>
-                        <Form.Control
-                          type="email"
-                          name="email"
-                          value={formData.email}
-                          onChange={handleInputChange}
-                          required
-                        />
-                      </Col>
-                    </Row>
-                  </Card.Body>
-                </Card>
-
-                {/* Shipping Address */}
-                <Card className="mb-4">
-                  <Card.Header>
-                    <h5 className="mb-0">Shipping Address</h5>
-                  </Card.Header>
-                  <Card.Body>
-                    <Row>
-                      <Col md={6} className="mb-3">
-                        <Form.Label>First Name *</Form.Label>
-                        <Form.Control
-                          type="text"
-                          name="firstName"
-                          value={formData.firstName}
-                          onChange={handleInputChange}
-                          required
-                        />
-                      </Col>
-                      <Col md={6} className="mb-3">
-                        <Form.Label>Last Name *</Form.Label>
-                        <Form.Control
-                          type="text"
-                          name="lastName"
-                          value={formData.lastName}
-                          onChange={handleInputChange}
-                          required
-                        />
-                      </Col>
-                      <Col md={12} className="mb-3">
-                        <Form.Label>Address *</Form.Label>
-                        <Form.Control
-                          type="text"
-                          name="address"
-                          value={formData.address}
-                          onChange={handleInputChange}
-                          required
-                        />
-                      </Col>
-                      <Col md={6} className="mb-3">
-                        <Form.Label>City *</Form.Label>
-                        <Form.Control
-                          type="text"
-                          name="city"
-                          value={formData.city}
-                          onChange={handleInputChange}
-                          required
-                        />
-                      </Col>
-                      <Col md={3} className="mb-3">
-                        <Form.Label>State *</Form.Label>
-                        <Form.Control
-                          type="text"
-                          name="state"
-                          value={formData.state}
-                          onChange={handleInputChange}
-                          required
-                        />
-                      </Col>
-                      <Col md={3} className="mb-3">
-                        <Form.Label>ZIP Code *</Form.Label>
-                        <Form.Control
-                          type="text"
-                          name="zipCode"
-                          value={formData.zipCode}
-                          onChange={handleInputChange}
-                          required
-                        />
-                      </Col>
-                      <Col md={12} className="mb-3">
-                        <Form.Label>Phone Number</Form.Label>
-                        <Form.Control
-                          type="tel"
-                          name="phone"
-                          value={formData.phone}
-                          onChange={handleInputChange}
-                        />
-                      </Col>
-                    </Row>
-                  </Card.Body>
-                </Card>
-
-                {/* Payment Information */}
-                <Card>
-                  <Card.Header>
-                    <h5 className="mb-0">Payment Information</h5>
-                  </Card.Header>
-                  <Card.Body>
-                    <div className="mb-3">
-                      <Form.Label>Payment Method</Form.Label>
-                      <div className="d-flex gap-3">
-                        <Form.Check
-                          type="radio"
-                          name="paymentMethod"
-                          value="card"
-                          checked={formData.paymentMethod === 'card'}
-                          onChange={handleInputChange}
-                          label="Credit/Debit Card"
-                        />
-                        <Form.Check
-                          type="radio"
-                          name="paymentMethod"
-                          value="paypal"
-                          checked={formData.paymentMethod === 'paypal'}
-                          onChange={handleInputChange}
-                          label="PayPal"
-                        />
-                      </div>
-                    </div>
-
-                    {formData.paymentMethod === 'card' && (
-                      <Row>
-                        <Col md={12} className="mb-3">
-                          <Form.Label>Card Number *</Form.Label>
-                          <Form.Control
-                            type="text"
-                            name="cardNumber"
-                            value={formData.cardNumber}
-                            onChange={handleInputChange}
-                            placeholder="1234 5678 9012 3456"
-                            required
-                          />
-                        </Col>
-                        <Col md={6} className="mb-3">
-                          <Form.Label>Expiry Date *</Form.Label>
-                          <Form.Control
-                            type="text"
-                            name="expiryDate"
-                            value={formData.expiryDate}
-                            onChange={handleInputChange}
-                            placeholder="MM/YY"
-                            required
-                          />
-                        </Col>
-                        <Col md={6} className="mb-3">
-                          <Form.Label>CVV *</Form.Label>
-                          <Form.Control
-                            type="text"
-                            name="cvv"
-                            value={formData.cvv}
-                            onChange={handleInputChange}
-                            placeholder="123"
-                            required
-                          />
-                        </Col>
-                        <Col md={12} className="mb-3">
-                          <Form.Label>Name on Card *</Form.Label>
-                          <Form.Control
-                            type="text"
-                            name="nameOnCard"
-                            value={formData.nameOnCard}
-                            onChange={handleInputChange}
-                            required
-                          />
-                        </Col>
-                      </Row>
-                    )}
-                  </Card.Body>
-                </Card>
-              </Col>
-
-              <Col lg={4}>
-                {/* Order Summary */}
-                <Card className="mb-4">
-                  <Card.Header>
-                    <h5 className="mb-0">Order Summary</h5>
-                  </Card.Header>
-                  <Card.Body>
-                    {cartItems.map(item => (
-                      <div key={item.id} className="d-flex align-items-center mb-3">
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="me-3 rounded"
-                          style={{ width: '50px', height: '50px', objectFit: 'cover' }}
-                        />
-                        <div className="flex-grow-1">
-                          <h6 className="mb-0 small">{item.name}</h6>
-                          <small className="text-muted">Qty: {item.quantity}</small>
-                        </div>
-                        <span className="fw-bold">${(item.price * item.quantity).toFixed(2)}</span>
-                      </div>
-                    ))}
-                    
-                    <hr />
-                    
-                    <div className="d-flex justify-content-between mb-2">
-                      <span>Subtotal:</span>
-                      <span>${getSubtotal().toFixed(2)}</span>
-                    </div>
-                    <div className="d-flex justify-content-between mb-2">
-                      <span>Tax (8%):</span>
-                      <span>${getTax().toFixed(2)}</span>
-                    </div>
-                    <div className="d-flex justify-content-between mb-2">
-                      <span>Shipping:</span>
-                      <span className="text-success">Free</span>
-                    </div>
-                    
-                    <hr />
-                    
-                    <div className="d-flex justify-content-between mb-3 fw-bold fs-5">
-                      <span>Total:</span>
-                      <span>${getTotal().toFixed(2)}</span>
-                    </div>
-                    
-                    <Button
-                      type="submit"
-                      variant="dark"
-                      size="lg"
-                      className="w-100"
-                      disabled={isProcessing}
-                    >
-                      {isProcessing ? (
-                        <>
-                          <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                          Processing...
-                        </>
-                      ) : (
-                        'Complete Order'
-                      )}
-                    </Button>
-                  </Card.Body>
-                </Card>
-
-                {/* Security Notice */}
-                <Alert variant="info" className="small">
-                  <i className="ri-shield-check-line me-2"></i>
-                  Your payment information is secure and encrypted.
-                </Alert>
-              </Col>
-            </Row>
-          </Form>
-        </Container>
-      </main>
-
-      <Footer />
-    </div>
+        </Form>
+      </Container>
+    </PageLayout>
   );
 }
 

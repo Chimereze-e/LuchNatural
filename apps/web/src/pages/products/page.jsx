@@ -1,169 +1,91 @@
-
-import { Container, Row, Col, Card, Button, Form, Badge } from 'react-bootstrap';
-import { useState, useEffect } from 'react';
-import CustomNavbar from '../../components/base/Navbar';
-import Footer from '../../components/base/Footer';
+import { Container, Row, Col, Button, Form } from 'react-bootstrap';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import PageLayout from '../../components/base/PageLayout';
 import ProductCard from '../../components/base/ProductCard';
+import PhotoNote from '../../components/base/PhotoNote';
 import { products, categories } from '../../mocks/products';
+import { addToCart } from '../../lib/cart';
+
+const sorters = {
+  name: (a, b) => a.name.localeCompare(b.name),
+  'price-low': (a, b) => (a.price ?? 0) - (b.price ?? 0),
+  'price-high': (a, b) => (b.price ?? 0) - (a.price ?? 0),
+};
 
 function Products() {
-  const [filteredProducts, setFilteredProducts] = useState(products);
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [sortBy, setSortBy] = useState('name');
   const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
-    let filtered = products;
+  const requested = searchParams.get('category');
+  const selectedCategory = categories.some(({ id }) => id === requested) ? requested : 'all';
 
-    // Filter by category
-    if (selectedCategory !== 'all') {
-      filtered = filtered.filter(product => product.category === selectedCategory);
-    }
-
-    // Filter by search term
-    if (searchTerm) {
-      filtered = filtered.filter(product => 
-        product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        product.description.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-    }
-
-    // Sort products
-    filtered = [...filtered].sort((a, b) => {
-      switch (sortBy) {
-        case 'price-low':
-          return a.price - b.price;
-        case 'price-high':
-          return b.price - a.price;
-        case 'rating':
-          return b.rating - a.rating;
-        case 'name':
-        default:
-          return a.name.localeCompare(b.name);
-      }
-    });
-
-    setFilteredProducts(filtered);
-  }, [selectedCategory, sortBy, searchTerm]);
-
-  const handleAddToCart = (product) => {
-    const existingCart = JSON.parse(localStorage.getItem('cart') || '[]');
-    const existingItem = existingCart.find(item => item.id === product.id);
-    
-    if (existingItem) {
-      existingItem.quantity += 1;
-    } else {
-      existingCart.push({ ...product, quantity: 1 });
-    }
-    
-    localStorage.setItem('cart', JSON.stringify(existingCart));
-    window.dispatchEvent(new Event('storage'));
-  };
+  const term = searchTerm.trim().toLowerCase();
+  const filteredProducts = products
+    .filter(({ category }) => selectedCategory === 'all' || category === selectedCategory)
+    .filter(({ name, description }) => `${name} ${description}`.toLowerCase().includes(term))
+    .sort(sorters[sortBy]);
 
   return (
-    <div className="min-vh-100 d-flex flex-column">
-      <CustomNavbar />
-      
-      {/* Page Header */}
-      <section className="bg-natural-light py-5">
-        <Container>
-          <Row>
-            <Col>
-              <h1 className="display-5 fw-bold mb-3">Our Products</h1>
-              <p className="lead text-muted">
-                Explore our complete range of natural skincare products designed to nourish and protect your skin.
-              </p>
-            </Col>
-          </Row>
-        </Container>
-      </section>
+    <PageLayout>
+      <Container className="page">
+        <h1 className="page-title">Our Products</h1>
+        <Row>
+          <Col lg={3} className="mb-4">
+            <Form.Group controlId="product-search" className="filter-group">
+              <Form.Label>Search products</Form.Label>
+              <Form.Control
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </Form.Group>
 
-      <main className="py-5 flex-grow-1">
-        <Container>
-          <Row>
-            {/* Filters Sidebar */}
-            <Col lg={3} className="mb-4">
-              <Card className="mb-4">
-                <Card.Body>
-                  <h5 className="mb-3">Search</h5>
-                  <Form.Control
-                    type="text"
-                    placeholder="Search products..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
-                </Card.Body>
-              </Card>
+            <div className="filter-group" role="group" aria-labelledby="category-label">
+              <p id="category-label" className="form-label">Categories</p>
+              {categories.map(({ id, name, count }) => (
+                <Button
+                  key={id}
+                  variant="link"
+                  className={`filter-option ${selectedCategory === id ? 'active' : ''}`}
+                  aria-pressed={selectedCategory === id}
+                  onClick={() => setSearchParams(id === 'all' ? {} : { category: id })}
+                >
+                  <span>{name}</span>
+                  <span>{count}</span>
+                </Button>
+              ))}
+            </div>
 
-              <Card className="mb-4">
-                <Card.Body>
-                  <h5 className="mb-3">Categories</h5>
-                  <div className="d-flex flex-column gap-2">
-                    {categories.map(category => (
-                      <Button
-                        key={category.id}
-                        variant={selectedCategory === category.id ? 'success' : 'outline-success'}
-                        size="sm"
-                        className="d-flex justify-content-between align-items-center text-start"
-                        onClick={() => setSelectedCategory(category.id)}
-                      >
-                        <span>{category.name}</span>
-                        <Badge bg="success">{category.count}</Badge>
-                      </Button>
-                    ))}
-                  </div>
-                </Card.Body>
-              </Card>
+            <Form.Group controlId="product-sort" className="filter-group">
+              <Form.Label>Sort by</Form.Label>
+              <Form.Select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                <option value="name">Name A-Z</option>
+                <option value="price-low">Price: low to high</option>
+                <option value="price-high">Price: high to low</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
 
-              <Card>
-                <Card.Body>
-                  <h5 className="mb-3">Sort By</h5>
-                  <Form.Select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                  >
-                    <option value="name">Name A-Z</option>
-                    <option value="price-low">Price: Low to High</option>
-                    <option value="price-high">Price: High to Low</option>
-                    <option value="rating">Highest Rated</option>
-                  </Form.Select>
-                </Card.Body>
-              </Card>
-            </Col>
-
-            {/* Products Grid */}
-            <Col lg={9}>
-              <div className="d-flex justify-content-between align-items-center mb-4">
-                <p className="text-muted mb-0">
-                  Showing {filteredProducts.length} of {products.length} products
-                </p>
-              </div>
-
-              {filteredProducts.length === 0 ? (
-                <div className="text-center py-5">
-                  <i className="ri-search-line fs-1 text-muted mb-3"></i>
-                  <h4>No products found</h4>
-                  <p className="text-muted">Try adjusting your filters or search terms.</p>
-                </div>
-              ) : (
-                <Row>
-                  {filteredProducts.map(product => (
-                    <Col key={product.id} lg={4} md={6} className="mb-4">
-                      <ProductCard 
-                        product={product} 
-                        onAddToCart={handleAddToCart}
-                      />
-                    </Col>
-                  ))}
-                </Row>
-              )}
-            </Col>
-          </Row>
-        </Container>
-      </main>
-
-      <Footer />
-    </div>
+          <Col lg={9}>
+            <h2 className="visually-hidden">Product list</h2>
+            <p role="status">
+              Showing {filteredProducts.length} of {products.length} products
+            </p>
+            {filteredProducts.length === 0 && <p>Try a different search or category.</p>}
+            <Row className="gx-4 gy-5">
+              {filteredProducts.map(product => (
+                <Col key={product.id} lg={4} sm={6}>
+                  <ProductCard product={product} onAddToCart={addToCart} />
+                </Col>
+              ))}
+            </Row>
+            <PhotoNote />
+          </Col>
+        </Row>
+      </Container>
+    </PageLayout>
   );
 }
 
